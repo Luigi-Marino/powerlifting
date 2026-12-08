@@ -1,0 +1,87 @@
+@page "/plates"
+@inherits StatefulComponent
+@inject NavigationManager Nav
+
+<PageTitle>Plate loader · Platform</PageTitle>
+
+<h1>Plate loader</h1>
+<p class="lede">What goes on each side of the bar, heaviest plates first.</p>
+
+<section class="card">
+    <div class="fields">
+        <label>Target (@State.UnitLabel)<input type="number" min="0" step="@State.RoundingStep" @bind="_target" @bind:event="oninput" /></label>
+        <label>Bar (@State.UnitLabel)<input type="number" min="0" step="0.5" @bind="_bar" @bind:event="oninput" /></label>
+        <label class="check"><input type="checkbox" @bind="_collars" /> Competition collars (@(State.Unit == WeightUnit.Kg ? "2.5 kg" : "5.5 lb") each)</label>
+    </div>
+
+    <BarDiagram Plates="_load.PerSide" Unit="State.Unit" Collars="_collars" />
+
+    <p class="stat">
+        @if (_load.PerSide.Count == 0) { <span>Empty bar</span> }
+        else { <span>@string.Join(" + ", _load.PerSide.Select(p => p.ToString("0.##")))</span> <small>each side</small> }
+    </p>
+    @if (!_load.IsExact)
+    {
+        <p class="warn">Can't make @_target.ToString("0.##") @State.UnitLabel exactly with these plates. Closest: @_load.Achieved.ToString("0.##") @State.UnitLabel.</p>
+    }
+</section>
+
+<section class="card">
+    <h3>Plates available (pairs)</h3>
+    <div class="stock">
+        @foreach (var item in _stock)
+        {
+            <label>@item.Weight.ToString("0.##") @State.UnitLabel
+                <input type="number" min="0" max="20" value="@item.Pairs" @onchange="e => SetPairs(item, e)" />
+            </label>
+        }
+    </div>
+</section>
+
+@code {
+    private WeightUnit _unit;
+    private double _target, _bar;
+    private bool _collars = true;
+    private List<PlateStock> _stock = [];
+    private PlateLoad _load = PlateLoader.Load(0, 20, []);
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        ResetForUnit();
+        var query = new Uri(Nav.Uri).Query.TrimStart('?').Split('&')
+            .Select(p => p.Split('=')).FirstOrDefault(p => p.Length == 2 && p[0] == "w");
+        if (query is not null && double.TryParse(query[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var w)) _target = w;
+        Recalculate();
+    }
+
+    protected override bool ShouldRender()
+    {
+        Recalculate();
+        return true;
+    }
+
+    // Runs before every render (and once at start, since the first render skips ShouldRender).
+    private void Recalculate()
+    {
+        if (_unit != State.Unit) ResetForUnit();
+        double collars = _collars ? 2 * (State.Unit == WeightUnit.Kg ? 2.5 : 5.5) : 0;
+        _load = PlateLoader.Load(_target, _bar, _stock, collars);
+    }
+
+    private void ResetForUnit()
+    {
+        _unit = State.Unit;
+        bool kg = _unit == WeightUnit.Kg;
+        _stock = (kg ? PlateLoader.DefaultKg : PlateLoader.DefaultLb).ToList();
+        _bar = kg ? 20 : 45;
+        _target = kg ? 140 : 315;
+    }
+
+    private void SetPairs(PlateStock item, ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var pairs)) return;
+        int i = _stock.IndexOf(item);
+        if (i >= 0) _stock[i] = item with { Pairs = Math.Clamp(pairs, 0, 20) };
+    }
+}

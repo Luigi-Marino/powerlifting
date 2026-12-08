@@ -1,0 +1,100 @@
+@inherits StatefulComponent
+
+@* e1RM over time, one line per lift. Plain SVG: no chart library to download. *@
+@if (_series.All(s => s.Points.Count == 0))
+{
+    <p class="empty">Log a few sets and your e1RM trend shows up here.</p>
+}
+else
+{
+    <figure class="chart">
+        <svg viewBox="0 0 @W @H" role="img" aria-label="Estimated one-rep max over time for each lift">
+            @foreach (var tick in _yTicks)
+            {
+                <line class="grid" x1="@Pad" x2="@(W - 8)" y1="@Y(tick)" y2="@Y(tick)" />
+                @Label(Pad - 8, Y(tick) + 4, "end", tick.ToString("0", CultureInfo.InvariantCulture))
+            }
+            @Label(Pad, H - 6, "start", _from.ToString("d MMM yy", CultureInfo.InvariantCulture))
+            @Label(W - 8, H - 6, "end", _to.ToString("d MMM yy", CultureInfo.InvariantCulture))
+
+            @foreach (var s in _series.Where(s => s.Points.Count > 0))
+            {
+                <polyline fill="none" stroke="@LiftStyle.Color(s.Lift)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"
+                          points="@string.Join(" ", s.Points.Select(p => $"{F(X(p.Date))},{F(Y(State.Show(p.EstimatedMax)))}"))" />
+                @foreach (var p in s.Points)
+                {
+                    <circle cx="@F(X(p.Date))" cy="@F(Y(State.Show(p.EstimatedMax)))" r="4" fill="@LiftStyle.Color(s.Lift)">
+                        <title>@LiftStyle.Name(s.Lift), @p.Date.ToString("d MMM yyyy", CultureInfo.InvariantCulture): @State.Format(p.EstimatedMax)</title>
+                    </circle>
+                }
+            }
+        </svg>
+        <figcaption class="legend">
+            @foreach (var s in _series)
+            {
+                <span><i style="background:@LiftStyle.Color(s.Lift)"></i>@LiftStyle.Name(s.Lift)</span>
+            }
+            <span class="muted">e1RM, @State.UnitLabel</span>
+        </figcaption>
+    </figure>
+}
+
+@code {
+    private const double W = 640, H = 260, Pad = 48, Top = 12, Bottom = 30;
+
+    private sealed record Series(Lift Lift, IReadOnlyList<TrendPoint> Points);
+
+    private List<Series> _series = [];
+    private List<double> _yTicks = [];
+    private DateOnly _from, _to;
+    private double _min, _max;
+
+    protected override void OnParametersSet() => Build();
+
+    protected override bool ShouldRender()
+    {
+        Build();
+        return true;
+    }
+
+    private void Build()
+    {
+        _series = Enum.GetValues<Lift>().Select(l => new Series(l, TrainingLog.Trend(State.Entries, l))).ToList();
+        var points = _series.SelectMany(s => s.Points).ToList();
+        if (points.Count == 0) return;
+
+        _from = points.Min(p => p.Date);
+        _to = points.Max(p => p.Date);
+        double lo = points.Min(p => State.Show(p.EstimatedMax));
+        double hi = points.Max(p => State.Show(p.EstimatedMax));
+        double step = NiceStep(Math.Max(hi - lo, 10) / 4);
+        _min = Math.Floor(lo / step) * step;
+        _max = Math.Ceiling(hi / step) * step;
+        if (_max - _min < step) _max = _min + step;
+        _yTicks = [];
+        for (double t = _min; t <= _max + 1e-9; t += step) _yTicks.Add(t);
+    }
+
+    private static double NiceStep(double raw)
+    {
+        if (raw <= 0) return 10;
+        double mag = Math.Pow(10, Math.Floor(Math.Log10(raw)));
+        double n = raw / mag;
+        return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag;
+    }
+
+    private double X(DateOnly d)
+    {
+        int span = _to.DayNumber - _from.DayNumber;
+        double t = span == 0 ? 0.5 : (d.DayNumber - _from.DayNumber) / (double)span;
+        return Pad + 8 + t * (W - Pad - 24);
+    }
+
+    private double Y(double v) => Top + (1 - (v - _min) / (_max - _min)) * (H - Top - Bottom);
+
+    // Razor reserves <text>, so SVG text labels are emitted as markup. Content is numbers and dates only.
+    private static MarkupString Label(double x, double y, string anchor, string content) =>
+        new($"<text class=\"axis\" x=\"{F(x)}\" y=\"{F(y)}\" text-anchor=\"{anchor}\">{System.Net.WebUtility.HtmlEncode(content)}</text>");
+
+    private static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+}

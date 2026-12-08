@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Platform · Powerlifting training companion</title>
+    <meta name="description" content="e1RM and RPE calculator, DOTS, IPF GL and Wilks scores, plate loader and training log. Runs offline; your data stays on your device." />
+    <meta name="theme-color" content="#17111f" />
+    <base href="/" />
+    <link rel="preload" id="webassembly" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/app.css" />
+    <link href="manifest.webmanifest" rel="manifest" />
+    <link rel="icon" type="image/png" href="icon-192.png" />
+    <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
+    <script type="importmap"></script>
+</head>
+
+<body>
+    <div id="app">
+        <div class="boot">
+            <svg viewBox="0 0 64 32" aria-hidden="true"><rect x="2" y="8" width="6" height="16" rx="1.5"/><rect x="9" y="4" width="7" height="24" rx="1.5"/><rect x="16" y="14.5" width="32" height="3" rx="1.5"/><rect x="48" y="4" width="7" height="24" rx="1.5"/><rect x="56" y="8" width="6" height="16" rx="1.5"/></svg>
+            <p>Loading the platform… <span class="loading-progress-text"></span></p>
+        </div>
+    </div>
+
+    <div id="blazor-error-ui">
+        Something went wrong.
+        <a href="." class="reload">Reload</a>
+        <span class="dismiss">×</span>
+    </div>
+    <script src="js/app.js"></script>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+    <script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>
+</body>
+
+</html>

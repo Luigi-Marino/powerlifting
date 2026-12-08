@@ -1,0 +1,86 @@
+@page "/"
+@inherits StatefulComponent
+
+<PageTitle>Platform · Powerlifting training companion</PageTitle>
+
+<h1>Squat. Bench. Deadlift.</h1>
+<p class="lede">Your best estimated maxes, total and score, worked out from the sets you log.</p>
+
+<section class="slabs" aria-label="Best estimated maxes">
+    @foreach (var lift in Enum.GetValues<Lift>())
+    {
+        var best = TrainingLog.BestSet(State.Entries, lift);
+        <article class="slab" style="--c:@LiftStyle.Color(lift)">
+            <h2>@LiftStyle.Name(lift)</h2>
+            @if (best is null)
+            {
+                <p class="big">–</p>
+                <p>No sets logged yet.</p>
+            }
+            else
+            {
+                <p class="big">@State.Format(best.EstimatedMax, 0)</p>
+                <p>From @State.Format(best.WeightKg) × @best.Reps@(best.Rpe is { } r ? $" @ {r:0.#}" : "") on @best.Date.ToString("d MMM", CultureInfo.InvariantCulture)</p>
+            }
+        </article>
+    }
+</section>
+
+<section class="cards">
+    <div class="card">
+        <h3>Estimated total</h3>
+        @if (TrainingLog.EstimatedTotal(State.Entries) is { } total)
+        {
+            <p class="stat">@State.Format(total, 0)</p>
+            @if (State.Profile.BodyweightKg is { } bw)
+            {
+                <dl class="mini">
+                    <dt>DOTS</dt><dd>@Scores.Dots(total, bw, State.Profile.Sex).ToString("0.0")</dd>
+                    <dt>IPF GL</dt><dd>@Scores.IpfGl(total, bw, State.Profile.Sex, State.Profile.Equipment).ToString("0.0")</dd>
+                    <dt>Wilks</dt><dd>@Scores.Wilks(total, bw, State.Profile.Sex).ToString("0.0")</dd>
+                </dl>
+            }
+            else
+            {
+                <p class="muted">Add your bodyweight on the <a href="scores">Scores</a> page to see DOTS, IPF GL and Wilks.</p>
+            }
+        }
+        else
+        {
+            <p class="muted">Log at least one set of each lift to see a total.</p>
+        }
+    </div>
+    <div class="card wide">
+        <h3>e1RM trend</h3>
+        <TrendChart />
+    </div>
+</section>
+
+@if (State.Entries.Count == 0)
+{
+    <section class="card start">
+        <h3>Getting started</h3>
+        <ol>
+            <li>Log your top sets on the <a href="log">Log</a> page, with an RPE if you track it.</li>
+            <li>Work out today's weights from a target RPE on the <a href="e1rm">e1RM</a> page.</li>
+            <li>Use <a href="plates">Plates</a> to see what goes on the bar.</li>
+        </ol>
+        <button class="ghost" @onclick="LoadSample">Or try it with sample data</button>
+    </section>
+}
+
+@code {
+    private async Task LoadSample()
+    {
+        var start = DateOnly.FromDateTime(DateTime.Today).AddDays(-7 * 8);
+        var sample = new List<LogEntry>();
+        for (int week = 0; week < 8; week++)
+        {
+            var day = start.AddDays(week * 7);
+            sample.Add(new() { Date = day, Lift = Lift.Squat, WeightKg = 160 + week * 2.5, Reps = 5, Rpe = 8 });
+            sample.Add(new() { Date = day.AddDays(2), Lift = Lift.Bench, WeightKg = 105 + week * 1.25, Reps = 5, Rpe = 8 });
+            sample.Add(new() { Date = day.AddDays(4), Lift = Lift.Deadlift, WeightKg = 190 + week * 2.5, Reps = 3, Rpe = 8 });
+        }
+        await State.ImportAsync(sample);
+    }
+}

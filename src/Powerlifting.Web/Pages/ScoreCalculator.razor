@@ -1,0 +1,98 @@
+@page "/scores"
+@inherits StatefulComponent
+
+<PageTitle>Scores · Platform</PageTitle>
+
+<h1>Scores</h1>
+<p class="lede">DOTS, IPF GL and Wilks: three ways to compare totals across bodyweights.</p>
+
+<section class="cards">
+    <div class="card">
+        <h3>You</h3>
+        <div class="fields">
+            <label>Sex
+                <select value="@State.Profile.Sex" @onchange="e => Save(State.Profile with { Sex = Enum.Parse<Sex>((string)e.Value!) })">
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                </select>
+            </label>
+            <label>Bodyweight (@State.UnitLabel)
+                <input type="number" min="0" step="0.1" value="@Bodyweight" @onchange="SetBodyweight" />
+            </label>
+            <label>Equipment
+                <select value="@State.Profile.Equipment" @onchange="e => Save(State.Profile with { Equipment = Enum.Parse<Equipment>((string)e.Value!) })">
+                    <option value="Raw">Raw (classic)</option>
+                    <option value="SinglePly">Equipped (single-ply)</option>
+                </select>
+            </label>
+        </div>
+        <p class="muted">Saved in this browser and used on the dashboard.</p>
+    </div>
+
+    <div class="card">
+        <h3>Total</h3>
+        <div class="fields">
+            <label>Squat<input type="number" min="0" step="0.5" @bind="_squat" @bind:event="oninput" /></label>
+            <label>Bench<input type="number" min="0" step="0.5" @bind="_bench" @bind:event="oninput" /></label>
+            <label>Deadlift<input type="number" min="0" step="0.5" @bind="_dead" @bind:event="oninput" /></label>
+        </div>
+        <p class="stat">@(_squat + _bench + _dead) <small>@State.UnitLabel</small></p>
+        <button class="ghost" @onclick="UseLog" disabled="@(TrainingLog.EstimatedTotal(State.Entries) is null)">Fill from my best e1RMs</button>
+    </div>
+</section>
+
+@if (State.Profile.BodyweightKg is { } bw && Total > 0)
+{
+    <section class="slabs" aria-label="Scores">
+        <article class="slab" style="--c:var(--c1)">
+            <h2>DOTS</h2>
+            <p class="big">@Scores.Dots(TotalKg, bw, State.Profile.Sex).ToString("0.00")</p>
+            <p>The most common score in local and national meets since 2019.</p>
+        </article>
+        <article class="slab" style="--c:var(--c2)">
+            <h2>IPF GL</h2>
+            <p class="big">@Scores.IpfGl(TotalKg, bw, State.Profile.Sex, State.Profile.Equipment).ToString("0.00")</p>
+            <p>Used by the IPF for best-lifter awards. Bench only: @Scores.IpfGl(Units.ToKg(_bench, State.Unit), bw, State.Profile.Sex, State.Profile.Equipment, Event.BenchOnly).ToString("0.00")</p>
+        </article>
+        <article class="slab" style="--c:var(--c3)">
+            <h2>Wilks</h2>
+            <p class="big">@Scores.Wilks(TotalKg, bw, State.Profile.Sex).ToString("0.00")</p>
+            <p>The classic formula. Coefficient @Scores.WilksCoefficient(bw, State.Profile.Sex).ToString("0.0000")</p>
+        </article>
+    </section>
+}
+else
+{
+    <p class="card muted">Enter your bodyweight and a total to see your scores.</p>
+}
+
+@code {
+    private double _squat, _bench, _dead;
+
+    private double Total => _squat + _bench + _dead;
+    private double TotalKg => Units.ToKg(Total, State.Unit);
+
+    private string Bodyweight => State.Profile.BodyweightKg is { } kg
+        ? Math.Round(State.Show(kg), 1).ToString(CultureInfo.InvariantCulture)
+        : "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await State.LoadAsync();
+        UseLog();
+    }
+
+    private Task Save(Profile p) => State.SetProfileAsync(p);
+
+    private Task SetBodyweight(ChangeEventArgs e) =>
+        double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0
+            ? Save(State.Profile with { BodyweightKg = State.ToKg(v) })
+            : Save(State.Profile with { BodyweightKg = null });
+
+    private void UseLog()
+    {
+        double Best(Lift l) => TrainingLog.BestSet(State.Entries, l) is { } s ? Math.Round(State.Show(s.EstimatedMax) / State.RoundingStep) * State.RoundingStep : 0;
+        if (TrainingLog.EstimatedTotal(State.Entries) is null) return;
+        (_squat, _bench, _dead) = (Best(Lift.Squat), Best(Lift.Bench), Best(Lift.Deadlift));
+    }
+}

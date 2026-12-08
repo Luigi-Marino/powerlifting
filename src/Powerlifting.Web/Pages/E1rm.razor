@@ -1,0 +1,99 @@
+@page "/e1rm"
+@inherits StatefulComponent
+
+<PageTitle>e1RM and RPE · Platform</PageTitle>
+
+<h1>e1RM and RPE</h1>
+<p class="lede">Estimate a one-rep max from any set, then work out what to load for today's target.</p>
+
+<section class="cards">
+    <div class="card">
+        <h3>From a set</h3>
+        <div class="fields">
+            <label>Weight (@State.UnitLabel)<input type="number" min="0" step="0.5" @bind="_weight" @bind:event="oninput" /></label>
+            <label>Reps<input type="number" min="1" max="@OneRepMax.MaxReps" @bind="_reps" @bind:event="oninput" /></label>
+            <label>RPE
+                <select @bind="_rpe">
+                    @foreach (var r in Rpes) { <option value="@r">@r.ToString("0.#", CultureInfo.InvariantCulture)</option> }
+                </select>
+            </label>
+        </div>
+        @if (Valid)
+        {
+            double e1 = OneRepMax.Estimate(_weight, _reps, _rpe);
+            <p class="stat">@Math.Round(e1, 1).ToString("0.#") <small>@State.UnitLabel</small></p>
+            <dl class="mini">
+                <dt>Epley</dt><dd>@OneRepMax.Estimate(_weight, _reps, _rpe, OneRepMaxFormula.Epley).ToString("0.#")</dd>
+                <dt>Brzycki</dt><dd>@OneRepMax.Estimate(_weight, _reps, _rpe, OneRepMaxFormula.Brzycki).ToString("0.#")</dd>
+            </dl>
+            <p class="muted">The main figure uses the RPE chart. Epley and Brzycki count reps in reserve as extra reps.</p>
+        }
+        else
+        {
+            <p class="muted">Enter a weight and 1 to @OneRepMax.MaxReps reps.</p>
+        }
+    </div>
+
+    <div class="card">
+        <h3>Today's target</h3>
+        <div class="fields">
+            <label>e1RM (@State.UnitLabel)<input type="number" min="0" step="0.5" @bind="_max" @bind:event="oninput" /></label>
+            <label>Reps<input type="number" min="1" max="@OneRepMax.MaxReps" @bind="_targetReps" @bind:event="oninput" /></label>
+            <label>RPE
+                <select @bind="_targetRpe">
+                    @foreach (var r in Rpes) { <option value="@r">@r.ToString("0.#", CultureInfo.InvariantCulture)</option> }
+                </select>
+            </label>
+        </div>
+        @if (_max > 0 && _targetReps is >= 1 and <= OneRepMax.MaxReps)
+        {
+            double target = OneRepMax.TargetWeight(_max, _targetReps, _targetRpe);
+            <p class="stat">@Units.RoundTo(target, State.RoundingStep).ToString("0.##") <small>@State.UnitLabel</small></p>
+            <p class="muted">Exact: @target.ToString("0.0"), rounded to the nearest @State.RoundingStep @State.UnitLabel. <a href="plates?w=@Units.RoundTo(target, State.RoundingStep).ToString(CultureInfo.InvariantCulture)">Load it</a></p>
+        }
+        <button class="ghost" @onclick="UseEstimate" disabled="@(!Valid)">Use the e1RM from the left</button>
+    </div>
+</section>
+
+<section class="card">
+    <h3>RPE chart</h3>
+    <p class="muted">Percent of 1RM. Your current set is highlighted.</p>
+    <div class="scroll">
+        <table class="rpe">
+            <thead>
+                <tr><th scope="col">RPE</th>@for (int reps = 1; reps <= OneRepMax.MaxReps; reps++) { <th scope="col">@reps</th> }</tr>
+            </thead>
+            <tbody>
+                @foreach (var rpe in Rpes.Reverse())
+                {
+                    <tr>
+                        <th scope="row">@rpe.ToString("0.#", CultureInfo.InvariantCulture)</th>
+                        @for (int reps = 1; reps <= OneRepMax.MaxReps; reps++)
+                        {
+                            bool hit = reps == _reps && rpe == _rpe;
+                            <td class="@(hit ? "hit" : "")">@((OneRepMax.PercentOf1Rm(reps, rpe) * 100).ToString("0.0"))</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@code {
+    private static readonly double[] Rpes = Enumerable.Range(0, 9).Select(i => 6 + i * 0.5).ToArray();
+
+    private double _weight = 140;
+    private int _reps = 5;
+    private double _rpe = 8;
+    private double _max = 180;
+    private int _targetReps = 3;
+    private double _targetRpe = 8;
+
+    private bool Valid => _weight > 0 && _reps is >= 1 and <= OneRepMax.MaxReps;
+
+    private void UseEstimate()
+    {
+        if (Valid) _max = Math.Round(OneRepMax.Estimate(_weight, _reps, _rpe), 1);
+    }
+}

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Powerlifting.Core/Powerlifting.Core.csproj" />
+    <Project Path="src/Powerlifting.Web/Powerlifting.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Powerlifting.Core.Tests/Powerlifting.Core.Tests.csproj" />
+  </Folder>
+</Solution>

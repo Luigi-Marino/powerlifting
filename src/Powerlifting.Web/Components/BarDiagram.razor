@@ -1,0 +1,49 @@
+@* Side-on view of a loaded barbell: plates sized and coloured roughly like competition plates. *@
+<svg class="bar" viewBox="0 0 640 180" role="img" aria-label="@Label">
+    <rect x="20" y="84" width="600" height="12" rx="6" class="shaft" />
+    <rect x="200" y="74" width="10" height="32" rx="2" class="sleeve-stop" />
+    <rect x="430" y="74" width="10" height="32" rx="2" class="sleeve-stop" />
+    @{ double left = 196, right = 444; }
+    @foreach (var plate in Plates)
+    {
+        var (h, w, fill) = Look(plate);
+        left -= w + 2;
+        <rect x="@F(left)" y="@F(90 - h / 2)" width="@F(w)" height="@F(h)" rx="3" fill="@fill" class="plate"><title>@Fmt(plate)</title></rect>
+        <rect x="@F(right)" y="@F(90 - h / 2)" width="@F(w)" height="@F(h)" rx="3" fill="@fill" class="plate"><title>@Fmt(plate)</title></rect>
+        right += w + 2;
+    }
+    @if (Collars)
+    {
+        <rect x="@F(left - 12)" y="76" width="10" height="28" rx="2" class="collar" />
+        <rect x="@F(right)" y="76" width="10" height="28" rx="2" class="collar" />
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<double> Plates { get; set; } = [];
+    [Parameter] public WeightUnit Unit { get; set; }
+    [Parameter] public bool Collars { get; set; }
+
+    private string Label => Plates.Count == 0 ? "Empty bar" : "Each side: " + string.Join(", ", Plates.Select(Fmt));
+
+    private string Fmt(double p) => $"{p:0.##} {Units.Label(Unit)}";
+
+    // Heights and colours follow the usual IPF calibrated plate scheme (kg), mapped for lb.
+    private (double Height, double Width, string Fill) Look(double p)
+    {
+        double kg = Units.ToKg(p, Unit);
+        return kg switch
+        {
+            >= 24 => (160, 22, "#e5322d"),
+            >= 19 => (160, 19, "#2c64d8"),
+            >= 14 => (150, 16, "#f1c40f"),
+            >= 9 => (130, 14, "#2fa84f"),
+            >= 4.5 => (100, 12, "#f5efe6"),
+            >= 2.2 => (80, 10, "#222"),
+            >= 1.1 => (64, 9, "#b9b9c3"),
+            _ => (50, 7, "#8c8c99"),
+        };
+    }
+
+    private static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+}
