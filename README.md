@@ -2,7 +2,7 @@
 
 **A powerlifting training companion that runs in your browser, works offline and keeps your data on your device.**
 
-Live: **[luigi-marino.com/powerlifting](https://www.luigi-marino.com/powerlifting/)**
+Live: **[luigi-marino.com/powerlifting](https://luigi-marino.com/powerlifting/)**
 
 ![Dashboard](docs/dashboard.png)
 
