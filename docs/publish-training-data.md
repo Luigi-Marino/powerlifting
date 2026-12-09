@@ -1,4 +1,4 @@
-# Updating my numbers on luigi-marino.com/powerlifting
+# Publish new training data to luigi-marino.com/powerlifting
 
 This guide takes a new CSV export from the Five3One app and publishes the summary on the site.
 Your raw training log never gets uploaded. Only a small summary file (`performance.json`) does.

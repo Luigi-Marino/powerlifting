@@ -35,7 +35,7 @@ dotnet run --project tools/Powerlifting.Import -- ~/Downloads/export.csv --bodyw
 git add src/Powerlifting.Web/wwwroot/data/performance.json && git commit -m "Update numbers" && git push
 ```
 
-Step-by-step guide: [docs/updating-my-numbers.md](docs/updating-my-numbers.md).
+Step-by-step guide: [docs/publish-training-data.md](docs/publish-training-data.md).
 
 The importer reads the **Five3One** app's export directly: one row per workout, with sets across the row and the unit taken from the file's preamble. Notes and ratings are ignored, and unfinished workouts are skipped. For other apps, it finds columns by header name (date, exercise, weight, reps, optional RPE and unit), counts only the competition lifts (front squats, RDLs and other variations are skipped and listed), and converts pounds to kilograms.
 
