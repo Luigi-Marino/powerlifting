@@ -35,7 +35,7 @@ dotnet run --project tools/Powerlifting.Import -- ~/Downloads/export.csv --bodyw
 git add src/Powerlifting.Web/wwwroot/data/performance.json && git commit -m "Update numbers" && git push
 ```
 
-The importer finds columns by header name (date, exercise, weight, reps, optional RPE and unit), counts only the competition lifts (front squats, RDLs and other variations are skipped and listed), and converts pounds to kilograms.
+The importer reads the **Five3One** app's export directly: one row per workout, with sets across the row and the unit taken from the file's preamble. Notes and ratings are ignored, and unfinished workouts are skipped. For other apps, it finds columns by header name (date, exercise, weight, reps, optional RPE and unit), counts only the competition lifts (front squats, RDLs and other variations are skipped and listed), and converts pounds to kilograms.
 
 ## How it's built
 
@@ -45,7 +45,7 @@ src/
     OneRepMax.cs           RPE-chart e1RM, Epley, Brzycki, target weights
     Scores.cs              DOTS, Wilks, IPF GL (2020 coefficients)
     PlateLoader.cs         Plate maths against a real plate inventory
-    Csv.cs, LogImporter.cs Header-driven CSV import of workout-app exports
+    Csv.cs, LogImporter.cs CSV import: Five3One exports, plus header-driven import for other apps
     Performance.cs         Log → public summary: bests, rep PRs, PR history, trend
   Powerlifting.Web/        Blazor WebAssembly front end
     Components/            SVG trend chart and barbell diagram (no chart library)

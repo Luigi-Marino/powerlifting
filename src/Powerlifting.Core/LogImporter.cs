@@ -35,8 +35,13 @@ public static class LogImporter
     public static ImportResult Import(TextReader csv, ImportOptions? options = null)
     {
         options ??= new ImportOptions();
-        using var rows = Csv.Parse(csv).GetEnumerator();
-        if (!rows.MoveNext()) throw new FormatException("The file is empty.");
+        var all = Csv.Parse(csv).ToList();
+        if (all.Count == 0) throw new FormatException("The file is empty.");
+        if (all[0][0].Trim().Trim('\uFEFF').Equals("Five3One", StringComparison.OrdinalIgnoreCase))
+            return ImportFive3One(all, options);
+
+        using var rows = ((IEnumerable<IReadOnlyList<string>>)all).GetEnumerator();
+        rows.MoveNext();
 
         var header = rows.Current.Select(h => h.Trim().Trim('﻿').ToLowerInvariant()).ToList();
         int date = Find(header, DateHeaders, "date");
@@ -86,6 +91,66 @@ public static class LogImporter
             {
                 Date = day, Lift = lift, WeightKg = Math.Round(Units.ToKg(w, unit), 2), Reps = (int)r, Rpe = setRpe,
             });
+        }
+
+        return new ImportResult(entries, read, skipped, problems);
+    }
+
+    /// <summary>
+    /// The Five3One app's export: a preamble (app version, export date, initial 1RMs), then one row per
+    /// workout with the lift, training max, completed date and the main sets across the row as
+    /// "Set N" (reps) / "Weight" column pairs. The last set of a 5/3/1 week is the AMRAP.
+    /// </summary>
+    private static ImportResult ImportFive3One(List<IReadOnlyList<string>> rows, ImportOptions options)
+    {
+        int start = rows.FindIndex(r => r.Count > 0 && r[0].Trim().Equals("Cycle#", StringComparison.OrdinalIgnoreCase));
+        if (start < 0) throw new FormatException("This looks like a Five3One export, but it has no 'Cycle#' header row.");
+
+        var header = rows[start].Select(h => h.Trim().ToLowerInvariant()).ToList();
+        int lift = Find(header, ["lift"], "lift");
+        int date = Find(header, ["completed date", "date"], "completed date");
+        var setColumns = Enumerable.Range(0, header.Count - 1)
+            .Where(i => header[i].StartsWith("set") && header[i + 1].StartsWith("weight"))
+            .ToList();
+        if (setColumns.Count == 0) throw new FormatException("Couldn't find any 'Set N' / 'Weight' columns.");
+
+        // The preamble says the unit, e.g. "Initial 1RM(kg)" or "Initial 1RM(lb)".
+        var unit = options.DefaultUnit;
+        foreach (var cell in rows.Take(start).SelectMany(r => r).Select(c => c.ToLowerInvariant()))
+        {
+            if (cell.Contains("1rm(lb") || cell.Contains("1rm (lb")) unit = WeightUnit.Lb;
+            else if (cell.Contains("1rm(kg") || cell.Contains("1rm (kg")) unit = WeightUnit.Kg;
+        }
+
+        var entries = new List<LogEntry>();
+        var skipped = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var problems = new List<string>();
+        int read = 0;
+
+        for (int i = start + 1; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            if (row.All(c => string.IsNullOrWhiteSpace(c))) continue;
+            read++;
+            string name = Cell(row, lift);
+            if (MatchLift(name) is not { } l)
+            {
+                if (name.Length > 0) skipped[name] = skipped.GetValueOrDefault(name) + 1;
+                continue;
+            }
+            if (!TryDate(Cell(row, date), options.DateFormat, out var day))
+            {
+                // Planned but not yet done workouts have no completed date.
+                if (Cell(row, date).Length > 0) problems.Add($"Row {i + 1}: can't read date '{Cell(row, date)}'.");
+                continue;
+            }
+
+            foreach (int c in setColumns)
+            {
+                if (!TryNumber(Cell(row, c), out var reps) || reps < 1 || reps != Math.Floor(reps)) continue;
+                if (!TryNumber(Cell(row, c + 1), out var w) || w <= 0) continue;
+                entries.Add(new LogEntry { Date = day, Lift = l, WeightKg = Math.Round(Units.ToKg(w, unit), 2), Reps = (int)reps });
+            }
         }
 
         return new ImportResult(entries, read, skipped, problems);
