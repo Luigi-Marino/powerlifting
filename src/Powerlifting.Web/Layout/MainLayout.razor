@@ -9,11 +9,11 @@
             <span>Platform</span>
         </a>
         <nav aria-label="Main">
-            <NavLink href="" Match="NavLinkMatch.All">Dashboard</NavLink>
+            <NavLink href="" Match="NavLinkMatch.All">My numbers</NavLink>
+            <span class="sep" aria-hidden="true"></span>
             <NavLink href="e1rm">e1RM</NavLink>
             <NavLink href="scores">Scores</NavLink>
             <NavLink href="plates">Plates</NavLink>
-            <NavLink href="log">Log</NavLink>
         </nav>
         <div class="unit" role="group" aria-label="Units">
             <button class="@(State.Unit == WeightUnit.Kg ? "on" : "")" aria-pressed="@(State.Unit == WeightUnit.Kg)" @onclick="() => SetUnit(WeightUnit.Kg)">kg</button>
@@ -24,7 +24,7 @@
     <main>@Body</main>
 
     <footer>
-        <span>Your data stays in this browser. Nothing is sent anywhere.</span>
+        <span>The calculators run in your browser. Nothing you enter is sent anywhere.</span>
         <span><a href="https://github.com/Luigi-Marino/powerlifting">Source</a> · <a href="https://luigi-marino.com/">luigi-marino.com</a></span>
     </footer>
 </div>

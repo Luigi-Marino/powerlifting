@@ -1,86 +1,141 @@
 @page "/"
 @inherits StatefulComponent
+@inject PerformanceSource Source
 
-<PageTitle>Platform · Powerlifting training companion</PageTitle>
+<PageTitle>Luigi Marino · Powerlifting numbers</PageTitle>
 
 <h1>Squat. Bench. Deadlift.</h1>
-<p class="lede">Your best estimated maxes, total and score, worked out from the sets you log.</p>
 
-<section class="slabs" aria-label="Best estimated maxes">
-    @foreach (var lift in Enum.GetValues<Lift>())
-    {
-        var best = TrainingLog.BestSet(State.Entries, lift);
-        <article class="slab" style="--c:@LiftStyle.Color(lift)">
-            <h2>@LiftStyle.Name(lift)</h2>
-            @if (best is null)
-            {
-                <p class="big">–</p>
-                <p>No sets logged yet.</p>
-            }
-            else
-            {
-                <p class="big">@State.Format(best.EstimatedMax, 0)</p>
-                <p>From @State.Format(best.WeightKg) × @best.Reps@(best.Rpe is { } r ? $" @ {r:0.#}" : "") on @best.Date.ToString("d MMM", CultureInfo.InvariantCulture)</p>
-            }
-        </article>
-    }
-</section>
-
-<section class="cards">
-    <div class="card">
-        <h3>Estimated total</h3>
-        @if (TrainingLog.EstimatedTotal(State.Entries) is { } total)
-        {
-            <p class="stat">@State.Format(total, 0)</p>
-            @if (State.Profile.BodyweightKg is { } bw)
-            {
-                <dl class="mini">
-                    <dt>DOTS</dt><dd>@Scores.Dots(total, bw, State.Profile.Sex).ToString("0.0")</dd>
-                    <dt>IPF GL</dt><dd>@Scores.IpfGl(total, bw, State.Profile.Sex, State.Profile.Equipment).ToString("0.0")</dd>
-                    <dt>Wilks</dt><dd>@Scores.Wilks(total, bw, State.Profile.Sex).ToString("0.0")</dd>
-                </dl>
-            }
-            else
-            {
-                <p class="muted">Add your bodyweight on the <a href="scores">Scores</a> page to see DOTS, IPF GL and Wilks.</p>
-            }
-        }
-        else
-        {
-            <p class="muted">Log at least one set of each lift to see a total.</p>
-        }
-    </div>
-    <div class="card wide">
-        <h3>e1RM trend</h3>
-        <TrendChart />
-    </div>
-</section>
-
-@if (State.Entries.Count == 0)
+@if (_loading)
 {
-    <section class="card start">
-        <h3>Getting started</h3>
-        <ol>
-            <li>Log your top sets on the <a href="log">Log</a> page, with an RPE if you track it.</li>
-            <li>Work out today's weights from a target RPE on the <a href="e1rm">e1RM</a> page.</li>
-            <li>Use <a href="plates">Plates</a> to see what goes on the bar.</li>
-        </ol>
-        <button class="ghost" @onclick="LoadSample">Or try it with sample data</button>
+    <p class="lede">Loading…</p>
+}
+else if (_data is null)
+{
+    <p class="lede">My training numbers will appear here once they're published. Meanwhile, the <a href="e1rm">calculators</a> are free to use.</p>
+}
+else
+{
+    <p class="lede">
+        Where my lifts stand right now, worked out from my own training log.
+        Updated @_data.UpdatedOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture).
+    </p>
+
+    <section class="slabs" aria-label="Best estimated one-rep maxes">
+        @foreach (var lift in _data.Lifts)
+        {
+            <article class="slab" style="--c:@LiftStyle.Color(lift.Lift)">
+                <h2>@LiftStyle.Name(lift.Lift)</h2>
+                <p class="big">@State.Format(lift.BestEstimatedMaxKg, 0)</p>
+                <p>Estimated max, from @State.Format(lift.BestSet.WeightKg) × @lift.BestSet.Reps@(lift.BestSet.Rpe is { } r ? $" @ RPE {r:0.#}" : "") on @lift.BestSet.Date.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</p>
+                <p>Heaviest lifted: @State.Format(lift.HeaviestWeightKg)</p>
+                @if (lift.ChangeKg is { } change && Math.Abs(change) >= 0.5)
+                {
+                    <p class="change">@(change > 0 ? "▲" : "▼") @State.Format(Math.Abs(change), 1) in the last 12 weeks</p>
+                }
+            </article>
+        }
+    </section>
+
+    <section class="cards">
+        <div class="card">
+            <h3>Total</h3>
+            @if (_data.EstimatedTotalKg is { } total)
+            {
+                <p class="stat">@State.Format(total, 0)</p>
+                <p class="muted">The three best estimated maxes added together.</p>
+                @if (_data.Scores is { } s)
+                {
+                    <dl class="mini">
+                        <dt>DOTS</dt><dd>@s.Dots.ToString("0.0")</dd>
+                        <dt>IPF GL</dt><dd>@s.IpfGl.ToString("0.0")</dd>
+                        <dt>Wilks</dt><dd>@s.Wilks.ToString("0.0")</dd>
+                        @if (_data.BodyweightKg is { } bw)
+                        {
+                            <dt>Bodyweight</dt><dd>@State.Format(bw, 1)</dd>
+                        }
+                    </dl>
+                }
+            }
+            else
+            {
+                <p class="muted">Needs all three lifts.</p>
+            }
+        </div>
+        <div class="card">
+            <h3>Consistency</h3>
+            <p class="stat">@_data.SessionsLast12Weeks <small>sessions in 12 weeks</small></p>
+            <p class="muted">Logged since @_data.TrainingSince.ToString("MMMM yyyy", CultureInfo.InvariantCulture), on a 5/3/1 program.</p>
+        </div>
+        <div class="card wide">
+            <h3>e1RM trend</h3>
+            <TrendChart Lifts="_data.Lifts" />
+        </div>
+    </section>
+
+    <section class="cards">
+        <div class="card">
+            <h3>Rep PRs</h3>
+            <div class="scroll">
+                <table class="prs">
+                    <thead>
+                        <tr>
+                            <th scope="col">Reps</th>
+                            @foreach (var l in _data.Lifts) { <th scope="col"><i class="dot" style="background:@LiftStyle.Color(l.Lift)"></i>@LiftStyle.Name(l.Lift)</th> }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var reps in RepCounts)
+                        {
+                            <tr>
+                                <th scope="row">@reps</th>
+                                @foreach (var l in _data.Lifts)
+                                {
+                                    var pr = l.RepPrs.FirstOrDefault(p => p.Reps == reps);
+                                    <td title="@pr?.Date.ToString("d MMM yyyy", CultureInfo.InvariantCulture)">@(pr is null ? "–" : State.Format(pr.WeightKg))</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card">
+            <h3>Recent PRs</h3>
+            @if (_data.RecentPrs.Count == 0) { <p class="muted">None yet.</p> }
+            else
+            {
+                <ul class="prlist">
+                    @foreach (var pr in _data.RecentPrs)
+                    {
+                        <li>
+                            <i class="dot" style="background:@LiftStyle.Color(pr.Lift)"></i>
+                            <span><strong>@LiftStyle.Name(pr.Lift) @State.Format(pr.WeightKg) × @pr.Reps</strong>
+                                <small>up from @State.Format(pr.PreviousKg)</small></span>
+                            <time datetime="@pr.Date.ToString("yyyy-MM-dd")">@pr.Date.ToString("d MMM", CultureInfo.InvariantCulture)</time>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
     </section>
 }
 
+<section class="card tools">
+    <h3>Free tools</h3>
+    <p class="muted">The calculators I use, free for anyone: <a href="e1rm">e1RM and RPE</a>, <a href="scores">DOTS / IPF GL / Wilks</a> and a <a href="plates">plate loader</a>.</p>
+</section>
+
 @code {
-    private async Task LoadSample()
+    private PerformanceSummary? _data;
+    private bool _loading = true;
+
+    // Show the common rep ranges that have a PR in at least one lift.
+    private IEnumerable<int> RepCounts => _data!.Lifts.SelectMany(l => l.RepPrs).Select(p => p.Reps).Distinct().Order();
+
+    protected override async Task OnInitializedAsync()
     {
-        var start = DateOnly.FromDateTime(DateTime.Today).AddDays(-7 * 8);
-        var sample = new List<LogEntry>();
-        for (int week = 0; week < 8; week++)
-        {
-            var day = start.AddDays(week * 7);
-            sample.Add(new() { Date = day, Lift = Lift.Squat, WeightKg = 160 + week * 2.5, Reps = 5, Rpe = 8 });
-            sample.Add(new() { Date = day.AddDays(2), Lift = Lift.Bench, WeightKg = 105 + week * 1.25, Reps = 5, Rpe = 8 });
-            sample.Add(new() { Date = day.AddDays(4), Lift = Lift.Deadlift, WeightKg = 190 + week * 2.5, Reps = 3, Rpe = 8 });
-        }
-        await State.ImportAsync(sample);
+        _data = await Source.GetAsync();
+        _loading = false;
     }
 }

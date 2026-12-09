@@ -120,3 +120,14 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8p
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 h1:focus { outline: none; }
+
+/* showcase */
+nav .sep { width: 2px; background: var(--line); margin: 6px 6px; }
+.slab .change { font-weight: 800; opacity: 1; margin-top: 6px; }
+.prs th[scope=row] { color: var(--ink); font-weight: 800; }
+.prlist { list-style: none; margin: 0; padding: 0; }
+.prlist li { display: flex; align-items: baseline; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.prlist li span { flex: 1; }
+.prlist small { color: var(--soft); margin-left: 6px; }
+.prlist time { color: var(--soft); font-size: 14px; white-space: nowrap; }
+.tools p { margin: 0; }

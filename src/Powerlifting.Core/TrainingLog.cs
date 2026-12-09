@@ -16,8 +16,13 @@ public sealed record LogEntry
     public double? Rpe { get; init; }
     public string? Notes { get; init; }
 
-    /// <summary>e1RM for this set. A set with no RPE is treated as RPE 10.</summary>
-    public double EstimatedMax => OneRepMax.Estimate(WeightKg, Reps, Rpe ?? OneRepMax.MaxRpe);
+    /// <summary>
+    /// e1RM for this set. A set with no RPE is treated as RPE 10 (to failure), so in a 5/3/1-style log the
+    /// best estimate comes from the AMRAP sets. Sets over 12 reps are too far from a single to estimate: null.
+    /// </summary>
+    public double? EstimatedMax => Reps <= OneRepMax.MaxReps && WeightKg > 0
+        ? OneRepMax.Estimate(WeightKg, Reps, Rpe ?? OneRepMax.MaxRpe)
+        : null;
 }
 
 public sealed record PersonalRecord(Lift Lift, int Reps, LogEntry Entry);
@@ -38,7 +43,7 @@ public static class TrainingLog
 
     /// <summary>The set with the highest e1RM for a lift, or null if none are logged.</summary>
     public static LogEntry? BestSet(IEnumerable<LogEntry> entries, Lift lift) =>
-        entries.Where(e => e.Lift == lift)
+        entries.Where(e => e.Lift == lift && e.EstimatedMax is not null)
             .OrderByDescending(e => e.EstimatedMax).ThenBy(e => e.Date)
             .FirstOrDefault();
 
@@ -51,16 +56,16 @@ public static class TrainingLog
         {
             var best = BestSet(list, lift);
             if (best is null) return null;
-            total += best.EstimatedMax;
+            total += best.EstimatedMax!.Value;
         }
         return total;
     }
 
     /// <summary>Best e1RM per day for one lift, oldest first, for charting.</summary>
     public static IReadOnlyList<TrendPoint> Trend(IEnumerable<LogEntry> entries, Lift lift) =>
-        entries.Where(e => e.Lift == lift)
+        entries.Where(e => e.Lift == lift && e.EstimatedMax is not null)
             .GroupBy(e => e.Date)
-            .Select(g => new TrendPoint(g.Key, g.Max(e => e.EstimatedMax)))
+            .Select(g => new TrendPoint(g.Key, g.Max(e => e.EstimatedMax!.Value)))
             .OrderBy(p => p.Date)
             .ToList();
 
@@ -69,7 +74,7 @@ public static class TrainingLog
         var sb = new StringBuilder("date,lift,weight_kg,reps,rpe,e1rm_kg,notes\n");
         foreach (var e in entries.OrderBy(e => e.Date).ThenBy(e => e.Lift))
         {
-            sb.Append(CultureInfo.InvariantCulture, $"{e.Date:yyyy-MM-dd},{e.Lift},{e.WeightKg},{e.Reps},{e.Rpe},{Math.Round(e.EstimatedMax, 1)},");
+            sb.Append(CultureInfo.InvariantCulture, $"{e.Date:yyyy-MM-dd},{e.Lift},{e.WeightKg},{e.Reps},{e.Rpe},{(e.EstimatedMax is { } m ? Math.Round(m, 1) : null)},");
             sb.Append(Escape(e.Notes)).Append('\n');
         }
         return sb.ToString();

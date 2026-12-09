@@ -3,12 +3,12 @@
 @* e1RM over time, one line per lift. Plain SVG: no chart library to download. *@
 @if (_series.All(s => s.Points.Count == 0))
 {
-    <p class="empty">Log a few sets and your e1RM trend shows up here.</p>
+    <p class="empty">No trend data yet.</p>
 }
 else
 {
     <figure class="chart">
-        <svg viewBox="0 0 @W @H" role="img" aria-label="Estimated one-rep max over time for each lift">
+        <svg viewBox="0 0 @W @H" role="img" aria-label="Best estimated one-rep max each week, per lift">
             @foreach (var tick in _yTicks)
             {
                 <line class="grid" x1="@Pad" x2="@(W - 8)" y1="@Y(tick)" y2="@Y(tick)" />
@@ -20,11 +20,11 @@ else
             @foreach (var s in _series.Where(s => s.Points.Count > 0))
             {
                 <polyline fill="none" stroke="@LiftStyle.Color(s.Lift)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"
-                          points="@string.Join(" ", s.Points.Select(p => $"{F(X(p.Date))},{F(Y(State.Show(p.EstimatedMax)))}"))" />
+                          points="@string.Join(" ", s.Points.Select(p => $"{F(X(p.WeekStarting))},{F(Y(State.Show(p.EstimatedMaxKg)))}"))" />
                 @foreach (var p in s.Points)
                 {
-                    <circle cx="@F(X(p.Date))" cy="@F(Y(State.Show(p.EstimatedMax)))" r="4" fill="@LiftStyle.Color(s.Lift)">
-                        <title>@LiftStyle.Name(s.Lift), @p.Date.ToString("d MMM yyyy", CultureInfo.InvariantCulture): @State.Format(p.EstimatedMax)</title>
+                    <circle cx="@F(X(p.WeekStarting))" cy="@F(Y(State.Show(p.EstimatedMaxKg)))" r="4" fill="@LiftStyle.Color(s.Lift)">
+                        <title>@LiftStyle.Name(s.Lift), week of @p.WeekStarting.ToString("d MMM yyyy", CultureInfo.InvariantCulture): @State.Format(p.EstimatedMaxKg)</title>
                     </circle>
                 }
             }
@@ -42,7 +42,10 @@ else
 @code {
     private const double W = 640, H = 260, Pad = 48, Top = 12, Bottom = 30;
 
-    private sealed record Series(Lift Lift, IReadOnlyList<TrendPoint> Points);
+    /// <summary>The lifts to plot; each has its weekly best e1RM.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<LiftSummary> Lifts { get; set; } = [];
+
+    private sealed record Series(Lift Lift, IReadOnlyList<WeeklyPoint> Points);
 
     private List<Series> _series = [];
     private List<double> _yTicks = [];
@@ -59,14 +62,15 @@ else
 
     private void Build()
     {
-        _series = Enum.GetValues<Lift>().Select(l => new Series(l, TrainingLog.Trend(State.Entries, l))).ToList();
+        _series = Lifts.Select(l => new Series(l.Lift, l.Trend)).ToList();
         var points = _series.SelectMany(s => s.Points).ToList();
+        _from = default; _to = default;
         if (points.Count == 0) return;
 
-        _from = points.Min(p => p.Date);
-        _to = points.Max(p => p.Date);
-        double lo = points.Min(p => State.Show(p.EstimatedMax));
-        double hi = points.Max(p => State.Show(p.EstimatedMax));
+        _from = points.Min(p => p.WeekStarting);
+        _to = points.Max(p => p.WeekStarting);
+        double lo = points.Min(p => State.Show(p.EstimatedMaxKg));
+        double hi = points.Max(p => State.Show(p.EstimatedMaxKg));
         double step = NiceStep(Math.Max(hi - lo, 10) / 4);
         _min = Math.Floor(lo / step) * step;
         _max = Math.Ceiling(hi / step) * step;

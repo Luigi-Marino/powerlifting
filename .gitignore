@@ -480,3 +480,7 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Raw training exports stay private: only the summary (performance.json) is published.
+*.csv
+imports/

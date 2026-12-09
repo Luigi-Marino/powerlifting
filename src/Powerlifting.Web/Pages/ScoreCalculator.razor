@@ -26,7 +26,7 @@
                 </select>
             </label>
         </div>
-        <p class="muted">Saved in this browser and used on the dashboard.</p>
+        <p class="muted">Remembered in this browser.</p>
     </div>
 
     <div class="card">
@@ -37,7 +37,6 @@
             <label>Deadlift<input type="number" min="0" step="0.5" @bind="_dead" @bind:event="oninput" /></label>
         </div>
         <p class="stat">@(_squat + _bench + _dead) <small>@State.UnitLabel</small></p>
-        <button class="ghost" @onclick="UseLog" disabled="@(TrainingLog.EstimatedTotal(State.Entries) is null)">Fill from my best e1RMs</button>
     </div>
 </section>
 
@@ -67,7 +66,7 @@ else
 }
 
 @code {
-    private double _squat, _bench, _dead;
+    private double _squat = 200, _bench = 130, _dead = 240;
 
     private double Total => _squat + _bench + _dead;
     private double TotalKg => Units.ToKg(Total, State.Unit);
@@ -76,11 +75,6 @@ else
         ? Math.Round(State.Show(kg), 1).ToString(CultureInfo.InvariantCulture)
         : "";
 
-    protected override async Task OnInitializedAsync()
-    {
-        await State.LoadAsync();
-        UseLog();
-    }
 
     private Task Save(Profile p) => State.SetProfileAsync(p);
 
@@ -89,10 +83,4 @@ else
             ? Save(State.Profile with { BodyweightKg = State.ToKg(v) })
             : Save(State.Profile with { BodyweightKg = null });
 
-    private void UseLog()
-    {
-        double Best(Lift l) => TrainingLog.BestSet(State.Entries, l) is { } s ? Math.Round(State.Show(s.EstimatedMax) / State.RoundingStep) * State.RoundingStep : 0;
-        if (TrainingLog.EstimatedTotal(State.Entries) is null) return;
-        (_squat, _bench, _dead) = (Best(Lift.Squat), Best(Lift.Bench), Best(Lift.Deadlift));
-    }
 }
