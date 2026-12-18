@@ -1,6 +1,6 @@
 @page "/"
 @inherits StatefulComponent
-@inject PerformanceSource Source
+@inject MyLiftsSource Source
 
 <PageTitle>Luigi Marino · Powerlifting numbers</PageTitle>
 
@@ -10,29 +10,26 @@
 {
     <p class="lede">Loading…</p>
 }
-else if (_data is null)
+else if (_lifts is null)
 {
-    <p class="lede">My training numbers will appear here once they're published. Meanwhile, the <a href="e1rm">calculators</a> are free to use.</p>
+    <p class="lede">My numbers will be back shortly. In the meantime, the <a href="e1rm">calculators</a> are free to use.</p>
 }
 else
 {
     <p class="lede">
-        Where my lifts stand right now, worked out from my own training log.
-        Updated @_data.UpdatedOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture).
+        Where my lifts stand right now.
+        @if (_lifts.Updated is { } updated)
+        {
+            <span>Updated @updated.ToString("d MMMM yyyy", CultureInfo.InvariantCulture).</span>
+        }
     </p>
 
-    <section class="slabs" aria-label="Best estimated one-rep maxes">
-        @foreach (var lift in _data.Lifts)
+    <section class="slabs" aria-label="My current lifts">
+        @foreach (var lift in Enum.GetValues<Lift>())
         {
-            <article class="slab" style="--c:@LiftStyle.Color(lift.Lift)">
-                <h2>@LiftStyle.Name(lift.Lift)</h2>
-                <p class="big">@State.Format(lift.BestEstimatedMaxKg, 0)</p>
-                <p>Estimated max, from @State.Format(lift.BestSet.WeightKg) × @lift.BestSet.Reps@(lift.BestSet.Rpe is { } r ? $" @ RPE {r:0.#}" : "") on @lift.BestSet.Date.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</p>
-                <p>Heaviest lifted: @State.Format(lift.HeaviestWeightKg)</p>
-                @if (lift.ChangeKg is { } change && Math.Abs(change) >= 0.5)
-                {
-                    <p class="change">@(change > 0 ? "▲" : "▼") @State.Format(Math.Abs(change), 1) in the last 12 weeks</p>
-                }
+            <article class="slab" style="--c:@LiftStyle.Color(lift)">
+                <h2>@LiftStyle.Name(lift)</h2>
+                <p class="big">@State.Format(_lifts.Kg(lift), 1)</p>
             </article>
         }
     </section>
@@ -40,84 +37,20 @@ else
     <section class="cards">
         <div class="card">
             <h3>Total</h3>
-            @if (_data.EstimatedTotalKg is { } total)
-            {
-                <p class="stat">@State.Format(total, 0)</p>
-                <p class="muted">The three best estimated maxes added together.</p>
-                @if (_data.Scores is { } s)
-                {
-                    <dl class="mini">
-                        <dt>DOTS</dt><dd>@s.Dots.ToString("0.0")</dd>
-                        <dt>IPF GL</dt><dd>@s.IpfGl.ToString("0.0")</dd>
-                        <dt>Wilks</dt><dd>@s.Wilks.ToString("0.0")</dd>
-                        @if (_data.BodyweightKg is { } bw)
-                        {
-                            <dt>Bodyweight</dt><dd>@State.Format(bw, 1)</dd>
-                        }
-                    </dl>
-                }
-            }
-            else
-            {
-                <p class="muted">Needs all three lifts.</p>
-            }
+            <p class="stat">@State.Format(_lifts.TotalKg, 1)</p>
         </div>
-        <div class="card">
-            <h3>Consistency</h3>
-            <p class="stat">@_data.SessionsLast12Weeks <small>sessions in 12 weeks</small></p>
-            <p class="muted">Logged since @_data.TrainingSince.ToString("MMMM yyyy", CultureInfo.InvariantCulture), on a 5/3/1 program.</p>
-        </div>
-        <div class="card wide">
-            <h3>e1RM trend</h3>
-            <TrendChart Lifts="_data.Lifts" />
-        </div>
-    </section>
-
-    <section class="cards">
-        <div class="card">
-            <h3>Rep PRs</h3>
-            <div class="scroll">
-                <table class="prs">
-                    <thead>
-                        <tr>
-                            <th scope="col">Reps</th>
-                            @foreach (var l in _data.Lifts) { <th scope="col"><i class="dot" style="background:@LiftStyle.Color(l.Lift)"></i>@LiftStyle.Name(l.Lift)</th> }
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var reps in RepCounts)
-                        {
-                            <tr>
-                                <th scope="row">@reps</th>
-                                @foreach (var l in _data.Lifts)
-                                {
-                                    var pr = l.RepPrs.FirstOrDefault(p => p.Reps == reps);
-                                    <td title="@pr?.Date.ToString("d MMM yyyy", CultureInfo.InvariantCulture)">@(pr is null ? "–" : State.Format(pr.WeightKg))</td>
-                                }
-                            </tr>
-                        }
-                    </tbody>
-                </table>
+        @if (_lifts.BodyweightKg is { } bw && _lifts.TotalKg > 0)
+        {
+            <div class="card">
+                <h3>Scores</h3>
+                <dl class="mini">
+                    <dt>DOTS</dt><dd>@Scores.Dots(_lifts.TotalKg, bw, Sex.Male).ToString("0.0")</dd>
+                    <dt>IPF GL</dt><dd>@Scores.IpfGl(_lifts.TotalKg, bw, Sex.Male).ToString("0.0")</dd>
+                    <dt>Wilks</dt><dd>@Scores.Wilks(_lifts.TotalKg, bw, Sex.Male).ToString("0.0")</dd>
+                    <dt>Bodyweight</dt><dd>@State.Format(bw, 1)</dd>
+                </dl>
             </div>
-        </div>
-        <div class="card">
-            <h3>Recent PRs</h3>
-            @if (_data.RecentPrs.Count == 0) { <p class="muted">None yet.</p> }
-            else
-            {
-                <ul class="prlist">
-                    @foreach (var pr in _data.RecentPrs)
-                    {
-                        <li>
-                            <i class="dot" style="background:@LiftStyle.Color(pr.Lift)"></i>
-                            <span><strong>@LiftStyle.Name(pr.Lift) @State.Format(pr.WeightKg) × @pr.Reps</strong>
-                                <small>up from @State.Format(pr.PreviousKg)</small></span>
-                            <time datetime="@pr.Date.ToString("yyyy-MM-dd")">@pr.Date.ToString("d MMM", CultureInfo.InvariantCulture)</time>
-                        </li>
-                    }
-                </ul>
-            }
-        </div>
+        }
     </section>
 }
 
@@ -127,15 +60,12 @@ else
 </section>
 
 @code {
-    private PerformanceSummary? _data;
+    private MyLifts? _lifts;
     private bool _loading = true;
-
-    // Show the common rep ranges that have a PR in at least one lift.
-    private IEnumerable<int> RepCounts => _data!.Lifts.SelectMany(l => l.RepPrs).Select(p => p.Reps).Distinct().Order();
 
     protected override async Task OnInitializedAsync()
     {
-        _data = await Source.GetAsync();
+        _lifts = await Source.GetAsync();
         _loading = false;
     }
 }

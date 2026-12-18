@@ -9,6 +9,6 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 
 builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddSingleton<AppState>();
-builder.Services.AddScoped<PerformanceSource>();
+builder.Services.AddScoped<MyLiftsSource>();
 
 await builder.Build().RunAsync();

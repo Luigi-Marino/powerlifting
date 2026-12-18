@@ -4,69 +4,62 @@
 
 Live: **[luigi-marino.com/powerlifting](https://luigi-marino.com/powerlifting/)**
 
-![Dashboard (sample data)](docs/dashboard.png)
-
-_Screenshot uses made-up sample data._
+![My numbers](docs/dashboard.png)
 
 ## What it does
 
 | Page | What you get |
 |---|---|
-| **My numbers** | My current best estimated max for squat, bench and deadlift, total, DOTS / IPF GL / Wilks, rep PRs, recent PRs and an e1RM trend. Built from my training log, which itself is never published. |
+| **My numbers** | My current squat, bench and deadlift, and total, plus DOTS / IPF GL / Wilks when a bodyweight is set. |
 | **e1RM** | Estimate a one-rep max from any set and RPE (with Epley and Brzycki for comparison). Work out today's weight from a target reps @ RPE, rounded to loadable plates. Full RPE chart. |
 | **Scores** | DOTS, IPF GL (raw or equipped, full power or bench only) and Wilks from a bodyweight and total. |
 | **Plates** | What goes on each side of the bar, drawn to scale in competition colours, using the plates you actually own. |
 
 The calculators work in kg or lb, need no account, and send nothing anywhere. The app installs as a PWA and works offline.
 
-## How my numbers get published
+## Updating my numbers
 
-I log training in a 5/3/1 app on my phone and export a CSV now and then. The raw log stays private:
+My numbers live in [`my-lifts.json`](my-lifts.json):
 
-```
-export.csv ──► tools/Powerlifting.Import ──► wwwroot/data/performance.json ──► git push ──► site rebuilds
- (private,        (runs on my PC)              (summary only: bests, PRs,
-  git-ignored)                                   weekly trend, total)
-```
-
-```bash
-dotnet run --project tools/Powerlifting.Import -- ~/Downloads/export.csv --bodyweight 93 --dry-run   # preview
-dotnet run --project tools/Powerlifting.Import -- ~/Downloads/export.csv --bodyweight 93             # write
-git add src/Powerlifting.Web/wwwroot/data/performance.json && git commit -m "Update numbers" && git push
+```json
+{
+  "unit": "kg",
+  "squat": 180,
+  "bench": 120,
+  "deadlift": 200,
+  "bodyweight": null
+}
 ```
 
-Step-by-step guide: [docs/publish-training-data.md](docs/publish-training-data.md).
+1. Open **[edit my-lifts.json](https://github.com/Luigi-Marino/powerlifting/edit/main/my-lifts.json)** (works on a phone).
+2. Change the numbers, then press **Commit changes**.
+3. The site updates about two minutes later.
 
-The importer reads the **Five3One** app's export directly: one row per workout, with sets across the row and the unit taken from the file's preamble. Notes and ratings are ignored, and unfinished workouts are skipped. For other apps, it finds columns by header name (date, exercise, weight, reps, optional RPE and unit), counts only the competition lifts (front squats, RDLs and other variations are skipped and listed), and converts pounds to kilograms.
+Setting `bodyweight` to a number adds DOTS, IPF GL and Wilks to the page; `null` hides them. The "Updated" date on the page is the date the file last changed. If the file isn't valid, the deploy stops with a clear error and the live site keeps the old numbers.
 
 ## How it's built
 
 ```
+my-lifts.json             My current numbers (edited by hand)
 src/
-  Powerlifting.Core/       Pure C# domain library: no UI, no I/O
-    OneRepMax.cs           RPE-chart e1RM, Epley, Brzycki, target weights
-    Scores.cs              DOTS, Wilks, IPF GL (2020 coefficients)
-    PlateLoader.cs         Plate maths against a real plate inventory
-    Csv.cs, LogImporter.cs CSV import: Five3One exports, plus header-driven import for other apps
-    Performance.cs         Log → public summary: bests, rep PRs, PR history, trend
-  Powerlifting.Web/        Blazor WebAssembly front end
-    Components/            SVG trend chart and barbell diagram (no chart library)
-    Pages/                 My numbers, e1RM, Scores, Plates
-tools/
-  Powerlifting.Import/     Command line: CSV export → performance.json
+  Powerlifting.Core/      Pure C# domain library: no UI, no I/O
+    OneRepMax.cs          RPE-chart e1RM, Epley, Brzycki, target weights
+    Scores.cs             DOTS, Wilks, IPF GL (2020 coefficients)
+    PlateLoader.cs        Plate maths against a real plate inventory
+  Powerlifting.Web/       Blazor WebAssembly front end
+    Components/           SVG barbell diagram
+    Pages/                My numbers, e1RM, Scores, Plates
 tests/
-  Powerlifting.Core.Tests  xUnit tests for every formula, the importer and the summary
+  Powerlifting.Core.Tests xUnit tests for every formula and edge case
 ```
 
 Some decisions worth calling out:
 
-- **The maths lives in a plain class library**, so it's unit tested without a browser and shared by the website and the importer.
-- **Only a summary is published.** The site never sees individual sessions or notes, only what the summary needs.
-- **e1RM ignores sets over 10 reps by default**, because high-rep AMRAP sets overestimate a single. Sets with no RPE count as RPE 10, so in a 5/3/1 log the estimate comes from the AMRAP sets.
-- **The trend shows the best e1RM over a 3-week window**, which is one 5/3/1 cycle, because 5s, 3s and 1s weeks swing a lot on their own.
-- **Weights are always stored in kilograms.** Pounds are a display concern.
+- **The maths lives in a plain class library**, so it's unit tested without a browser.
+- **Weights are stored in kilograms.** Pounds are a display concern, so switching units never rounds anything.
 - **The plate loader works in thousandths of a unit**, so 1.25 kg and 0.25 kg change plates sum exactly.
-- **No JavaScript framework and no chart library.** Charts and the barbell are hand-drawn SVG in Razor.
+- **The RPE model treats RPE as reps in reserve**: 5 reps @ RPE 8 is read as 7 reps to failure on the RPE chart, and half steps are interpolated.
+- **No JavaScript framework and no chart library.** The barbell is hand-drawn SVG in Razor.
 
 ## Run it locally
 
@@ -74,12 +67,12 @@ Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
 dotnet test                                # run the unit tests
-dotnet run --project src/Powerlifting.Web  # site at the URL it prints
+dotnet run --project src/Powerlifting.Web  # site at the URL it prints (My numbers needs the deploy step)
 ```
 
 ## Deployment
 
-On every push to `main`, [GitHub Actions](.github/workflows/deploy.yml) runs the tests, publishes the app, sets its base path to `/powerlifting/`, and deploys it to GitHub Pages.
+On every push to `main`, [GitHub Actions](.github/workflows/deploy.yml) checks `my-lifts.json`, runs the tests, publishes the app, sets its base path to `/powerlifting/`, and deploys it to GitHub Pages.
 
 ## Formula sources
 

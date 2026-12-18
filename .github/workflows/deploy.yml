@@ -18,10 +18,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, to date my-lifts.json by its last change
 
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+
+      - name: Check my-lifts.json
+        run: |
+          jq -e '(.unit == "kg" or .unit == "lb")
+                 and ([.squat, .bench, .deadlift] | all(type == "number" and . > 0))
+                 and (.bodyweight == null or (.bodyweight | type == "number" and . > 0))' my-lifts.json \
+            || { echo "::error file=my-lifts.json::my-lifts.json needs unit kg or lb, and squat, bench and deadlift as numbers above 0."; exit 1; }
 
       - name: Test
         run: dotnet test tests/Powerlifting.Core.Tests --configuration Release
@@ -37,6 +46,9 @@ jobs:
           sed -i "s|<base href=\"/\" />|<base href=\"${base}\" />|" publish/wwwroot/index.html
           cp publish/wwwroot/index.html publish/wwwroot/404.html
           touch publish/wwwroot/.nojekyll
+          mkdir -p publish/wwwroot/data
+          updated=$(git log -1 --format=%cs -- my-lifts.json)
+          jq --arg updated "$updated" '. + {updated: $updated}' my-lifts.json > publish/wwwroot/data/my-lifts.json
 
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'

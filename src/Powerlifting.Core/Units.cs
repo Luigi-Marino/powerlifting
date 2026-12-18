@@ -4,6 +4,8 @@ public enum WeightUnit { Kg, Lb }
 
 public enum Sex { Male, Female }
 
+public enum Lift { Squat, Bench, Deadlift }
+
 /// <summary>Weight conversion. Everything is stored in kilograms; pounds are a display concern.</summary>
 public static class Units
 {
